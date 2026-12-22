@@ -1,0 +1,36 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pester:
+    name: Pester
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # The tests mock all calls to Azure, but the Az modules must be installed for their cmdlets to be mocked.
+      - name: Install modules
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          Install-PSResource -Name Pester -Version 6.2.0 -TrustRepository
+          Install-PSResource -Name Az.Accounts, Az.Compute, Az.Network, Az.RecoveryServices, Az.Resources, Az.Storage -TrustRepository
+
+      - name: Run tests
+        run: |
+          Import-Module Pester -RequiredVersion 6.2.0
+          Invoke-Pester -CI -Output Detailed

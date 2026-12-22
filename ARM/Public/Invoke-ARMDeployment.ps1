@@ -73,10 +73,16 @@ function Invoke-ARMDeployment {
         .SYNOPSIS
             Adds a template parameter to the $TemplateParams hashable and returns its details.
         #>
-        if ($AsType) {
+        if ($AsType -eq 'SecureString') {
+            # A string can't be cast to a securestring via -As (it returns null), so needs to be converted explicitly
+            if ($Value -isnot [securestring]) {
+                $Value = if ($Value) { ConvertTo-SecureString ([string]$Value) -AsPlainText -Force } else { [securestring]::new() }
+            }
+        }
+        elseif ($AsType) {
             $Value = $Value -As $AsType
         }
-        elseif ($Value) {
+        elseif ($null -ne $Value) {
             $AsType = $Value.GetType().Name
         }
 
@@ -162,13 +168,15 @@ function Invoke-ARMDeployment {
             # Get the environment variable value for the parameter name, if it exists
             $EnvValue = Get-Item Env:\$ParameterName -ErrorAction SilentlyContinue
 
-            # If the Environment Value contains the string '$false' convert it to the boolean equivalent
-            if ($EnvValue.Value -eq '$false') { $EnvValue = $false }
-        
             # Attempt to map a value to the template parameter from each of the known locations, in the specified priority order
             if ($EnvValue) {
                 # Use the value from the Environment Variable of the same name
-                Add-TemplateParameter -Name $ParameterName -Value $EnvValue.Value -AsType $Type -Source 'EnvironmentVariable'
+                $Value = $EnvValue.Value
+
+                # Environment variables are strings and any non-empty string casts to $true, so convert false values explicitly
+                if ($Value -eq '$false' -or ($Type -eq 'bool' -and $Value -in 'false', '0')) { $Value = $false }
+
+                Add-TemplateParameter -Name $ParameterName -Value $Value -AsType $Type -Source 'EnvironmentVariable'
             }
             elseif ($ParameterName -in $SecretParams.Keys) {
                 # Use the value for the Secret specified in the list of Known Secrets from the KeyVault specified via -KvName
@@ -181,12 +189,12 @@ function Invoke-ARMDeployment {
                 $PFKVSecretName = $TemplatePF.Parameters.$ParameterName.reference.secretName
                 Add-TemplateParameterFromKeyVault -Name $ParameterName -KvName $PFKVName -SecretName $PFKVSecretName -AsType 'SecureString' -Source 'ParameterFileKeyVaultSecret'
             }
-            elseif ($TemplatePF.Parameters.$ParameterName.value) {
+            elseif ($null -ne $TemplatePF.Parameters.$ParameterName.value) {
                 # Use the value provided via the Parameter File
                 $PFValue = $TemplatePF.Parameters.$ParameterName.value
                 Add-TemplateParameter -Name $ParameterName -Value $PFValue -AsType $Type -Source 'ParameterFileValue'
             }
-            elseif ($Template.Parameters.$ParameterName.defaultValue) {
+            elseif ($null -ne $Template.Parameters.$ParameterName.defaultValue) {
                 # Use the template Default Value
                 $DefaultValue = $Template.Parameters.$ParameterName.defaultValue
                 Add-TemplateParameter -Name $ParameterName -Value $DefaultValue -AsType $Type -Source 'TemplateDefaultValue'
@@ -214,11 +222,12 @@ function Invoke-ARMDeployment {
     if (-not $SkipValidation) {
 
         Write-Output '', 'Validating template..'
-        $ErrorMessages = Format-ValidationOutput (Test-AzResourceGroupDeployment @DeployParams)
+        $ErrorMessages = Format-ValidationOutput (Test-AzResourceGroupDeployment @DeployParams -ErrorAction Stop)
 
         if ($ErrorMessages) {
             Write-Output '', 'Validation returned the following errors:', @($ErrorMessages), '', 'Template is invalid.'
             Write-Error 'Validation failed.'
+            return
         }
         else {
             Write-Output '', 'Template is valid.'

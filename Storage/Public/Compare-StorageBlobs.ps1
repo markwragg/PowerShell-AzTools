@@ -26,12 +26,14 @@ function Compare-StorageBlobs {
 
     $Blobs = Get-StorageBlobs -StorageAccountName $StorageAccountName -ResourceGroupName $ResourceGroupName -Container $Container -Prefix '' -Limit 100000
 
-    $RootBlobs = $Blobs | Where-Object { $_.Name -cmatch $Prefix }
-    $CompareBlobs = $Blobs | Where-Object { $_.Name -cmatch $ComparePrefix }
+    $RootBlobs = $Blobs | Where-Object { $_.Name.StartsWith($Prefix, [StringComparison]::Ordinal) }
+    $CompareBlobs = $Blobs | Where-Object { $_.Name.StartsWith($ComparePrefix, [StringComparison]::Ordinal) }
 
     foreach ($Blob in $RootBlobs) {
 
-        $MatchedBlob = $CompareBlobs | Where-Object { $_.name -ieq $Blob.name }
+        # The name this blob would have under the compare prefix. Blob names are case sensitive.
+        $CompareName = $ComparePrefix + $Blob.Name.Substring($Prefix.Length)
+        $MatchedBlob = $CompareBlobs | Where-Object { $_.Name -ceq $CompareName }
 
         $DatePattern = [Regex]::new('\d\d\d\d_\d\d_\d\d')
         $DateMatch = $DatePattern.Matches($Blob.name)
@@ -45,6 +47,7 @@ function Compare-StorageBlobs {
             Matched       = [bool]$MatchedBlob
             Match         = $MatchedBlob.name
             MatchSizeInMB = [math]::Round($MatchedBlob.Length / 1MB, 4)
+            SameSize      = [bool]$MatchedBlob -and $MatchedBlob.Length -eq $Blob.Length
             Date          = $BlobDate
         }
     }

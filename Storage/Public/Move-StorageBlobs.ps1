@@ -36,13 +36,17 @@ function Move-StorageBlobs {
         $DestinationPrefix
     )
 
-    $Results = Compare-Blobs -ResourceGroupName $ResourceGroupName -StorageAccountName $StorageAccountName -Container $Container -Prefix $SourcePrefix -ComparePrefix $DestinationPrefix
+    if ($SourcePrefix -ceq $DestinationPrefix) {
+        throw 'SourcePrefix and DestinationPrefix must be different, otherwise every blob would match itself and be removed.'
+    }
+
+    $Results = Compare-StorageBlobs -ResourceGroupName $ResourceGroupName -StorageAccountName $StorageAccountName -Container $Container -Prefix $SourcePrefix -ComparePrefix $DestinationPrefix
 
     $StorageContext = New-AzStorageContext -StorageAccountName $StorageAccountName -StorageAccountKey $StorageAccountKey
 
     foreach ($Result in $Results ) {
 
-        if ($Result.Matched -eq $true -and $Result.SizeInMB -eq $Result.MatchSizeInMB) {
+        if ($Result.Matched -and $Result.SameSize) {
 
             if ($PSCmdlet.ShouldProcess($Result.Name, 'Remove-AzStorageBlob')) {
                 Write-Host "$($Result.Name) already exists in destination, removing.."
@@ -51,7 +55,7 @@ function Move-StorageBlobs {
         }
         else {
             try {
-                $Destination = $Result.name -replace $SourcePrefix, $DestinationPrefix
+                $Destination = $DestinationPrefix + $Result.Name.Substring($SourcePrefix.Length)
                 
                 if ($PSCmdlet.ShouldProcess($Result.Name, "Copy-AzStorageBlob -DestBlob $Destination")) {
                     Write-Host "Copying $($Result.Name) to $Destination.."
