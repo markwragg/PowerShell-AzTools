@@ -43,7 +43,17 @@ function Add-StorageVNETAccess {
 
             if ($PSCmdlet.ShouldProcess($Name)) {
                 
-                $VNET | Set-AzVirtualNetworkSubnetConfig -Name $Subnet.Name -AddressPrefix $Subnet.AddressPrefix -ServiceEndpoint 'Microsoft.Storage' | Set-AzVirtualNetwork
+                if (-not ($Subnet.ServiceEndpoints.Service -like 'Microsoft.Storage*')) {
+
+                    # Add to the existing endpoints directly, as Set-AzVirtualNetworkSubnetConfig would replace them
+                    if ($null -eq $Subnet.ServiceEndpoints) {
+                        $Subnet.ServiceEndpoints = [System.Collections.Generic.List[Microsoft.Azure.Commands.Network.Models.PSServiceEndpoint]]::new()
+                    }
+
+                    $Subnet.ServiceEndpoints.Add([Microsoft.Azure.Commands.Network.Models.PSServiceEndpoint]@{ Service = 'Microsoft.Storage' })
+                    $VNET | Set-AzVirtualNetwork
+                }
+
                 Add-AzStorageAccountNetworkRule -ResourceGroupName $RGName -Name $Name -VirtualNetworkResourceId $Subnet.Id
             }
         }

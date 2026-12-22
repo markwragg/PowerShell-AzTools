@@ -27,7 +27,7 @@ function Get-VmCertificateExists {
         Invoke-Command -ComputerName $ComputerName { 
 
             if ($using:CommonName) {
-                $CertCheck = Get-ChildItem Cert:\$CertificateStore -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.Subject -like "*$($using:CommonName)*" }
+                $CertCheck = Get-ChildItem Cert:\$using:CertificateStore -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.Subject -like "*$($using:CommonName)*" }
             }
             elseif ($using:CertPath) {
                 $CertCheck = Get-ChildItem $using:CertPath -ErrorAction SilentlyContinue

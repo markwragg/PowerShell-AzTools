@@ -21,7 +21,7 @@ Describe 'Get-AppGatewayExpiringCertificate' {
             eM0mvHPRo8l8bRMm9K3t7H6pFl+j4ni5WSZ1GHrnrLgZuL5M8+dUJrYgf7ydBAzq
             F6BahziD0eQ6VPYQePQ98SjuA2XBmGrr6zpxGTA4x23MlllbldZ5l3a7XSflkyP/
             PXPExbBk/gvjCEmo7GymVgb4qXg1VvcNjzt6nBA7vj4BaLqY7P9kUpwnU1d/yqxK
-            aaaaaaaaaa=='
+            aaaaaaaaaQ=='
 
         Mock Select-AzSubscription { }
 

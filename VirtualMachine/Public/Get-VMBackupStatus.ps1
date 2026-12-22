@@ -25,6 +25,9 @@ function Get-VmBackupStatus {
 
         foreach ($VM in $VMs) {
 
+            # Reset so that a VM without a backup doesn't report the vault of the previous VM
+            $BackupVault = $null
+
             $BackupStatus = Get-AzRecoveryServicesBackupStatus -Name $VM.Name -ResourceGroupName $VM.ResourceGroupName -Type 'AzureVM'
             
             $Backup = if ($BackupStatus.BackedUp -eq $true) {
@@ -32,7 +35,7 @@ function Get-VmBackupStatus {
                 $BackupVault = $BackupVaults | Where-Object { $_.ID -eq $BackupStatus.VaultId }
                 $Container = Get-AzRecoveryServicesBackupContainer -ContainerType AzureVM -VaultId $BackupVault.ID -FriendlyName $VM.Name
                 
-                Get-AzRecoveryServicesBackup -Container $Container -WorkloadType AzureVM -VaultId $BackupVault.ID
+                Get-AzRecoveryServicesBackupItem -Container $Container -WorkloadType AzureVM -VaultId $BackupVault.ID
             }
 
             [PSCustomObject]@{

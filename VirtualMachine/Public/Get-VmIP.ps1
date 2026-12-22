@@ -14,8 +14,10 @@ function Get-VmIP {
             $VMName = $Interface.VirtualMachine.Id.split('/')[-1]
             $PrivateIP = $Interface.IpConfigurations.PrivateIpAddress
             
-            $PublicIP = if ($Interface.IpConfigurations.publicIpAddress) {
-                Get-AzPublicIpAddress -Name ($instance.IpConfigurations.publicIpAddress.Id.Split('/')[-1]).IpAddress
+            # The public IP can be in a different resource group to the interface, so get both names from its resource ID
+            $PublicIP = foreach ($PublicIPId in ($Interface.IpConfigurations.PublicIpAddress.Id | Where-Object { $_ })) {
+                $IdParts = $PublicIPId.Split('/')
+                (Get-AzPublicIpAddress -ResourceGroupName $IdParts[4] -Name $IdParts[-1]).IpAddress
             }
         
             [PSCustomObject]@{
