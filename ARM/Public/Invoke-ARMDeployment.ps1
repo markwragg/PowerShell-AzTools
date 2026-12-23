@@ -8,11 +8,12 @@ function Invoke-ARMDeployment {
         via -TemplateParams, -ParamFile or the script will automatically match ARM template parameters to environment variables of the same name. 
         
         By default this script does not execute a deployment. You must use the -RunDeployment switch when you are ready to deploy.
+        If you also use -WhatIf, the WhatIf output is generated instead of deploying.
 
     .NOTES
         Requires the Az module.
     #>
-    [cmdletbinding()]
+    [cmdletbinding(SupportsShouldProcess)]
     Param(
         # The deployment mode for the ARM deployment, either Incremental or Complete (Default: Incremental)
         [string]
@@ -143,7 +144,8 @@ function Invoke-ARMDeployment {
         $AccountKeys = Get-AzStorageAccountKey -ResourceGroupName $Env:ARMSupportFilesRGName -Name $Env:StorageAccount
         $StorageAccountContext = New-AzStorageContext -StorageAccountName $Env:storageAccount -StorageAccountKey $AccountKeys[0].Value 
         $artifactsStorageContainer = Get-AzStorageContainer -Name $Env:StorageContainer -Context $storageAccountContext
-        $ArtifactsLocationSasToken = New-AzStorageContainerSASToken -Container $artifactsStorageContainer.Name -Context $StorageAccountContext -Permission r
+        # The token is also needed to generate the What If result, so must be created when -WhatIf is used
+        $ArtifactsLocationSasToken = New-AzStorageContainerSASToken -Container $artifactsStorageContainer.Name -Context $StorageAccountContext -Permission r -WhatIf:$false -Confirm:$false
     
         Add-TemplateParameter -Name '_artifactsLocation' -Value $artifactsStorageContainer.CloudBlobContainer.uri.AbsoluteUri -Source 'Script'
         Add-TemplateParameter -Name '_artifactsLocationSasToken' -Value $ArtifactsLocationSasToken -Source 'Script'
@@ -240,7 +242,7 @@ function Invoke-ARMDeployment {
     }
 
     # Generate WhatIf output for the ARM deployment to show which resources would be created, deleted or modified.
-    if (-not $RunDeployment) {
+    if (-not $RunDeployment -or $WhatIfPreference) {
 
         Write-Output '', 'Generating What If Result..'
         $Result = Get-AzResourceGroupDeploymentWhatIfResult @DeployParams -ResultFormat FullResourcePayloads 
@@ -253,14 +255,14 @@ function Invoke-ARMDeployment {
             $Result | Out-String -Width 4096 | ForEach-Object { $_ -replace '\x1b\[[0-9;]*m', '' }
         }
     }
-    else {
+    elseif ($PSCmdlet.ShouldProcess($ResourceGroupName, "Deploy $TemplateFile in $Mode mode")) {
         # Execute the ARM deployment, if the -RunDeployment switch has been provided.
         Write-Output '', 'Executing deployment..'
         $DeploymentDate = (Get-Date).ToString("yyyyMMdd-HHmm")
 
         # Switch to Continue so multiple errors can be formatted and output
         $ErrorActionPreference = 'Continue'
-        New-AzResourceGroupDeployment @DeployParams -Name "AzureDeploy-$DeploymentDate" -Verbose -ErrorVariable ErrorMessages
+        New-AzResourceGroupDeployment @DeployParams -Name "AzureDeploy-$DeploymentDate" -Verbose -Confirm:$false -ErrorVariable ErrorMessages
         $ErrorActionPreference = 'Stop' 
     
         if ($ErrorMessages) {

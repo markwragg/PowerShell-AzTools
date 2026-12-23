@@ -6,6 +6,10 @@ function Set-EnvVariablesFromADORelease {
     .DESCRIPTION
         Gets the variables from an Azure DevOps Release pipeline and creates them as local environment variables.
 
+    .EXAMPLE
+        $PAT = Read-Host 'Personal access token' -AsSecureString
+        Set-EnvVariablesFromADORelease -Account 'myorg' -ProjectName 'myproject' -ReleaseName 'myrelease' -Environment 'Test' -PAT $PAT
+
     .NOTES
         Requires the VSTeam module.
     #>
@@ -33,13 +37,13 @@ function Set-EnvVariablesFromADORelease {
         
         # An Azure DevOps Personal Access Token with suitable permissions to access the release
         [Parameter(Mandatory)]
-        [string]
+        [securestring]
         $PAT
     )
 
     Write-Output '', 'Connecting to Azure DevOps..'
 
-    Set-VSTeamAccount -Account $Account -PersonalAccessToken $PAT
+    Set-VSTeamAccount -Account $Account -SecurePersonalAccessToken $PAT
 
     $ADOReleaseID = (Get-VSTeamReleaseDefinition -ProjectName $ProjectName | Where-Object { $_.Name -eq $ReleaseName }).Id
     $ADODefinition = Get-VSTeamReleaseDefinition -ProjectName $ProjectName -Id $ADOReleaseID
@@ -81,7 +85,7 @@ function Set-EnvVariablesFromADORelease {
                 else {
                     $ADODefinition.variables.$SubParameter.value
                 }
-                Write-Verbose "Replacing $ReplaceParameter with $ReplaceValue.."
+                Write-Verbose "Replacing $ReplaceParameter.."
                 $ADOEnvironment.variables.$ADOVariable.value = $ADOEnvironment.variables.$ADOVariable.value.replace($ReplaceParameter, $ReplaceValue)
             }
         } until (-not $Result)
@@ -89,7 +93,7 @@ function Set-EnvVariablesFromADORelease {
         $Value = $ADOEnvironment.Variables.$ADOVariable.value
 
         if (-not [Environment]::GetEnvironmentVariable($ADOVariable) -and $Value) {
-            Write-Verbose "Creating Env:\$ADOVariable with value $Value.."
+            Write-Verbose "Creating Env:\$ADOVariable.."
             New-Item "Env:\$ADOVariable" -Value $Value | Out-Null
         }
     }
@@ -116,7 +120,7 @@ function Set-EnvVariablesFromADORelease {
                     else {
                         $VariableGroup.variables.$SubParameter.value
                     }
-                    Write-Verbose "Replacing $ReplaceParameter with $ReplaceValue.."
+                    Write-Verbose "Replacing $ReplaceParameter.."
                     $VariableGroup.variables.$VariableGroupVariable.value = $VariableGroup.variables.$VariableGroupVariable.value.replace($ReplaceParameter, $ReplaceValue)
                 }
             } until (-not $Result)
@@ -124,7 +128,7 @@ function Set-EnvVariablesFromADORelease {
             $Value = $VariableGroup.Variables.$VariableGroupVariable.value
             
             if (-not [Environment]::GetEnvironmentVariable($VariableGroupVariable) -and $Value) {
-                Write-Verbose "Creating Env:\$VariableGroupVariable with value $Value.."
+                Write-Verbose "Creating Env:\$VariableGroupVariable.."
                 New-Item "Env:\$VariableGroupVariable" -Value $Value | Out-Null
             }
         }
@@ -155,7 +159,7 @@ function Set-EnvVariablesFromADORelease {
         $Value = $ADODefinition.Variables.$ADODefVariable.value
         
         if (-not [Environment]::GetEnvironmentVariable($ADODefVariable) -and $Value) {
-            Write-Verbose "Creating Env:\$ADODefVariable with value $Value.."
+            Write-Verbose "Creating Env:\$ADODefVariable.."
             New-Item "Env:\$ADODefVariable" -Value $Value | Out-Null
         }
     }

@@ -4,17 +4,18 @@ function Move-StorageBlobs {
         Moves Blobs from one path to another within the same storage container and/or removes blobs from the source path that already exist in the destination path.
 
     .EXAMPLE
-        Move-StorageBlobs -StorageAccountKey AbCdEfGhIjKLmNoPqRsTuVwXyZ1234567890== -SourcePrefix 'Tlog/' -DestinationPrefix 'TLOG/'
+        Move-StorageBlobs -StorageAccountName 'mystorageaccount' -Container 'mycontainer' -StorageAccountKey $Key -SourcePrefix 'Tlog/' -DestinationPrefix 'TLOG/'
     #>
     [cmdletbinding(SupportsShouldProcess)]
     param(
-        # The resource group name for the storage account
+        # Optional: The resource group name for the storage account. If not provided, the storage account is looked up by name.
         [string]
-        $ResourceGroupName = 'prd-strg-ac',
+        $ResourceGroupName,
 
         # The storage account name
+        [parameter(Mandatory)]
         [string]
-        $StorageAccountName = 'proddbbkpstore',
+        $StorageAccountName,
 
         # The storage account access key
         [parameter(Mandatory)]
@@ -22,8 +23,9 @@ function Move-StorageBlobs {
         $StorageAccountKey,
 
         # The name of the container
+        [parameter(Mandatory)]
         [string]
-        $Container = 'packagedbbackup',
+        $Container,
 
         # The prefix (usually a folder name) for the files to be moved to the destination prefix. E.g: 'Full/'
         [parameter(Mandatory)]

@@ -57,6 +57,23 @@ Describe 'Move-StorageBlobs' {
         Should -Invoke Remove-AzStorageBlob -Exactly 0
     }
 
+    It 'Should require <Parameter> for <Command>' -ForEach @(
+        @{ Command = 'Move-StorageBlobs'; Parameter = 'StorageAccountName' }
+        @{ Command = 'Move-StorageBlobs'; Parameter = 'Container' }
+        @{ Command = 'Compare-StorageBlobs'; Parameter = 'StorageAccountName' }
+        @{ Command = 'Compare-StorageBlobs'; Parameter = 'Container' }
+    ) {
+        Get-Command $Command | Should -HaveParameter $Parameter -Mandatory
+    }
+
+    It 'Should not need a resource group name' {
+        $NoRGParams = $Params.Clone()
+        $NoRGParams.Remove('ResourceGroupName')
+        Move-StorageBlobs @NoRGParams -SourcePrefix 'Full/' -DestinationPrefix 'FULL/'
+
+        Should -Invoke Get-StorageBlobs -Exactly 1 -ParameterFilter { -not $ResourceGroupName }
+    }
+
     It 'Should change nothing with -WhatIf' {
         Move-StorageBlobs @Params -SourcePrefix 'Full/' -DestinationPrefix 'FULL/' -WhatIf
 

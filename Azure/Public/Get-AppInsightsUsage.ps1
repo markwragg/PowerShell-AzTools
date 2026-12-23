@@ -15,25 +15,10 @@ Function Get-AppInsightsUsage {
     If ($Name) { $AppInsights = $AppInsights | Where-Object { $_.Name -in $Name } }
 
     ForEach ($AI in $AppInsights) {
-        # Get Daily Cap
-        $DailyCap = Set-AzApplicationInsightsDailyCap -ResourceGroupName $AI.ResourceGroupName -Name $AI.Name
+        # The -Full output includes the daily cap and retention
+        $Component = Get-AzApplicationInsights -ResourceGroupName $AI.ResourceGroupName -Name $AI.Name -Full
 
-        # Get last 24 hours of usage
-        $Permissions = @('ReadTelemetry', 'WriteAnnotations')
-
-        $APIKey = Get-AzApplicationInsightsApiKey -ResourceGroupName $AI.ResourceGroupName -Name $AI.Name | Where-Object { $_.Description -eq 'GetAppInsightsUsageKey' }
-
-        If (-not $APIKey) {
-            $APIKey = New-AzApplicationInsightsApiKey -ResourceGroupName $AI.ResourceGroupName -Name $AI.Name -Permissions $Permissions -Description 'GetAppInsightsUsageKey'
-        }
-        
-        $AppId = $AI.AppId
-
-        $Headers = @{ 
-            'X-Api-Key'    = $APIKey.ApiKey
-            'Content-Type' = 'application/json' 
-        }
-
+        # Get last 24 hours of usage, using the signed in account so that an API key isn't needed
         $Query = 'systemEvents
             | where timestamp >= ago(24h)
             | where type == "Billing"
@@ -41,43 +26,27 @@ Function Get-AppInsightsUsage {
             | extend BillingTelemetrySizeInBytes = todouble(measurements["BillingTelemetrySize"])
             | summarize sum(BillingTelemetrySizeInBytes)'
 
-        $EscapedQuery = [uri]::EscapeUriString("?query=$Query")
-
-        $Result = Invoke-RestMethod -uri "https://api.applicationinsights.io/v1/apps/$AppId/query$EscapedQuery" -Headers $Headers
-
-        $Usage = [Math]::Round($Result.tables.rows[0] / 1GB, 2)
-
-        Remove-AzApplicationInsightsApiKey -ApiKeyId $APIKey.Id -ResourceGroupName $AI.ResourceGroupName -Name $AI.Name
-
-        # Get Retention in Days
-        $AzProfile = [Microsoft.Azure.Commands.Common.Authentication.Abstractions.AzureRmProfileProvider]::Instance.Profile
-        
-        if (-not $azProfile.Accounts.Count) {
-            Write-Error "Ensure you have logged in before calling this function."    
+        $QueryParams = @{
+            Method     = 'GET'
+            Uri        = "https://api.applicationinsights.io/v1/apps/$($AI.AppId)/query?query=$([uri]::EscapeDataString($Query))"
+            ResourceId = 'https://api.applicationinsights.io'
         }
-        
-        $CurrentAzureContext = Get-AzContext
-        $ProfileClient = New-Object Microsoft.Azure.Commands.ResourceManager.Common.RMProfileClient($AzProfile)
-        $Token = $ProfileClient.AcquireAccessToken($currentAzureContext.Tenant.TenantId)
-        $UserToken = $Token.AccessToken
-        
-        $RequestUri = "https://management.azure.com/subscriptions/$($CurrentAzureContext.Subscription.Id)/resourceGroups/$($AI.ResourceGroupName)/providers/Microsoft.Insights/components/$($AI.Name)?api-version=2015-05-01"
-        
-        $Headers = @{
-            "Authorization"         = "Bearer $UserToken"
-            "x-ms-client-tenant-id" = $currentAzureContext.Tenant.TenantId
-        }
-        # Get Component object via ARM
-        $GetResponse = Invoke-RestMethod -Method "GET" -Uri $RequestUri -Headers $Headers 
+        $Response = Invoke-AzRestMethod @QueryParams
 
-        # RetentionInDays property
-        $RetentionInDays = $GetResponse.properties.RetentionInDays
+        # Invoke-AzRestMethod doesn't return an error for an unsuccessful response
+        $Usage = if ($Response.StatusCode -eq 200) {
+            $Content = $Response.Content | ConvertFrom-Json
+            [Math]::Round($Content.tables[0].rows[0][0] / 1GB, 2)
+        }
+        else {
+            Write-Error "Could not get the usage of $($AI.Name) (status code $($Response.StatusCode)): $($Response.Content)"
+        }
 
         [pscustomobject]@{
             Name          = $AI.Name
             ResourceGroup = $AI.ResourceGroupName
-            Retention     = $RetentionInDays
-            DailyCap      = $DailyCap.Cap
+            Retention     = $Component.RetentionInDays
+            DailyCap      = $Component.Cap
             Usage         = $Usage
         }
     }
