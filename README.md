@@ -148,6 +148,41 @@ New-VMDiskSnapshot -VMName 'web' -WhatIf
 
 `Set-EnvVariablesFromADORelease` has no preview. It only changes environment variables in your current session.
 
+## Checking Terraform variables
+
+[terraform.variables.checks.ps1](Terraform/terraform.variables.checks.ps1) checks that the input variables of a Terraform project exist in an Azure DevOps variable group, so you can find missing ones before a deployment fails. It only reads from Azure DevOps.
+
+It's for projects with a `main.tfvars.json` file whose values are all placeholders, each naming a variable in the group:
+
+```json
+{
+  "location": "${LOCATION}",
+  "sql_password": "${SQL_PASSWORD}"
+}
+```
+
+For each placeholder, it checks that the variable exists in the group and, unless it's a secret, that it has a value. Azure DevOps doesn't return the values of secrets, so it can't tell you if a secret is empty.
+
+You need Pester 5 or later, and the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) with its Azure DevOps extension. Sign in and set your organization and project first:
+
+```powershell
+az extension add --name azure-devops
+az login
+az devops configure --defaults organization=https://dev.azure.com/myorg project=myproject
+```
+
+Then run the checks with the folder that contains `main.tfvars.json` and the name of the variable group:
+
+```powershell
+$Checks = New-PesterContainer -Path ./Terraform/terraform.variables.checks.ps1 -Data @{
+    TfVarsPath        = 'C:/repos/my-project/terraform'
+    VariableGroupName = 'my-project-*'
+}
+Invoke-Pester -Container $Checks -Output Detailed
+```
+
+The group name can include `*` to check several groups at once, such as one for each environment.
+
 ## Running the tests
 
 The tests use [Pester](https://pester.dev) 5 or later. They mock all calls to Azure, so you don't need to sign in:
