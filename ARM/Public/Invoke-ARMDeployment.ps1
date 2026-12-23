@@ -195,9 +195,14 @@ function Invoke-ARMDeployment {
                 Add-TemplateParameter -Name $ParameterName -Value $PFValue -AsType $Type -Source 'ParameterFileValue'
             }
             elseif ($null -ne $Template.Parameters.$ParameterName.defaultValue) {
-                # Use the template Default Value
-                $DefaultValue = $Template.Parameters.$ParameterName.defaultValue
-                Add-TemplateParameter -Name $ParameterName -Value $DefaultValue -AsType $Type -Source 'TemplateDefaultValue'
+                # Report the template Default Value, but don't pass it to the deployment. ARM applies the default itself and
+                # would treat an expression (e.g. [resourceGroup().location]) as literal text if it was passed as a value.
+                [PSCustomObject]@{
+                    Name   = $ParameterName
+                    Source = 'TemplateDefaultValue'
+                    Type   = $Type
+                    Value  = if ($Type -like 'secure*') { '(hidden)' } else { $Template.Parameters.$ParameterName.defaultValue }
+                }
             }
             else {
                 # No value was matched. This may mean the ARM template will fail as a required input has not been given a value.
