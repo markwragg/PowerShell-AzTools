@@ -49,14 +49,45 @@ Describe 'Invoke-ARMDeployment' {
 
     Context 'Template default values' {
 
-        It 'Should use the defaults, including false, without warning' {
-            Invoke-ARMDeployment @DeployParams -WarningVariable Warnings -WarningAction SilentlyContinue | Out-Null
+        BeforeAll {
+            $DefaultsTemplate = Join-Path $TestDrive 'defaults.json'
+            @{
+                parameters = @{
+                    pesterLocation = @{ type = 'string'; defaultValue = '[resourceGroup().location]' }
+                    pesterOff      = @{ type = 'bool'; defaultValue = $false }
+                    pesterSecret   = @{ type = 'securestring'; defaultValue = 'not-a-real-secret' }
+                }
+            } | ConvertTo-Json -Depth 5 | Set-Content $DefaultsTemplate
+            $DefaultsParams = @{ ResourceGroupName = 'testrg'; TemplateFile = $DefaultsTemplate }
+        }
+
+        It 'Should leave ARM to apply the defaults when deploying' {
+            Invoke-ARMDeployment @DefaultsParams -RunDeployment | Out-Null
+
+            Should -Invoke Test-AzResourceGroupDeployment -Exactly 1 -ParameterFilter { $TemplateParameterObject.Count -eq 0 }
+            Should -Invoke New-AzResourceGroupDeployment -Exactly 1 -ParameterFilter { $TemplateParameterObject.Count -eq 0 }
+        }
+
+        It 'Should leave ARM to apply the defaults when generating the What If result' {
+            Invoke-ARMDeployment @DefaultsParams | Out-Null
+
+            Should -Invoke Get-AzResourceGroupDeploymentWhatIfResult -Exactly 1 -ParameterFilter { $TemplateParameterObject.Count -eq 0 }
+        }
+
+        It 'Should list the defaults, including false, without warning or showing secure values' {
+            $Output = Invoke-ARMDeployment @DefaultsParams -WarningVariable Warnings -WarningAction SilentlyContinue | Out-String
 
             $Warnings | Should -BeNullOrEmpty
+            $Output | Should -Match 'pesterLocation\s+TemplateDefaultValue\s+string\s+\[resourceGroup\(\)\.location\]'
+            $Output | Should -Match 'pesterOff\s+TemplateDefaultValue\s+bool\s+False'
+            $Output | Should -Not -Match 'not-a-real-secret'
+        }
+
+        It 'Should still pass a value that overrides a default expression' {
+            Invoke-ARMDeployment @DefaultsParams -TemplateParams @{ pesterLocation = 'uksouth' } -RunDeployment | Out-Null
+
             Should -Invoke New-AzResourceGroupDeployment -Exactly 1 -ParameterFilter {
-                $TemplateParameterObject.pesterBool -eq $true -and
-                $TemplateParameterObject.pesterInt -eq 5 -and
-                $TemplateParameterObject.ContainsKey('pesterOff') -and $TemplateParameterObject.pesterOff -eq $false
+                $TemplateParameterObject.Count -eq 1 -and $TemplateParameterObject.pesterLocation -eq 'uksouth'
             }
         }
     }
