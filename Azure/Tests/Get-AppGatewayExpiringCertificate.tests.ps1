@@ -2,6 +2,8 @@ Describe 'Get-AppGatewayExpiringCertificate' {
 
     BeforeAll { 
         . $PSScriptRoot\..\Public\Get-AppGatewayExpiringCertificate.ps1
+        . $PSScriptRoot\..\..\Shared\Invoke-PerSubscription.ps1
+        Mock Get-AzContext { }
 
         $SampleCert = 'a' * 60 + 
             'MIIDMzCCAhugAwIBAgIBATANBgkqhkiG9w0BAQsFADBHMRMwEQYDVQQDDApNYXJr

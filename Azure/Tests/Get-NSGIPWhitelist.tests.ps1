@@ -2,6 +2,8 @@ Describe 'Get-NSGIPWhitelist' {
 
     BeforeAll { 
         . $PSScriptRoot\..\Public\Get-NSGIPWhitelist.ps1    
+        . $PSScriptRoot\..\..\Shared\Invoke-PerSubscription.ps1
+        Mock Get-AzContext { }
         
         Mock Select-AzSubscription { }
 

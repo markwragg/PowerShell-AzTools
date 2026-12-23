@@ -22,16 +22,7 @@ function Get-NSGIPWhitelist {
         $SubscriptionName
     )
 
-    $Subscriptions = if ($SubscriptionName) {
-        Get-AzSubscription -SubscriptionName $SubscriptionName
-    }
-    else {
-        Get-AzSubscription
-    }
-
-    foreach ($Subscription in $Subscriptions) {
-
-        $Subscription | Select-AzSubscription | Out-Null
+    Invoke-PerSubscription -SubscriptionName $SubscriptionName -ScriptBlock {
 
         $NSGs = Get-AzNetworkSecurityGroup
 

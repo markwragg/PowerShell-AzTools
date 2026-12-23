@@ -27,16 +27,7 @@ function Get-AppGatewayExpiringCertificate {
 
     $ExpirationDate = (Get-Date).AddDays($ExpiresInDays)
 
-    $Subscriptions = if ($SubscriptionName) {
-        Get-AzSubscription -SubscriptionName $SubscriptionName
-    }
-    else {
-        Get-AzSubscription
-    }
-
-    foreach ($Subscription in $Subscriptions) {
-
-        $Subscription | Select-AzSubscription | Out-Null
+    Invoke-PerSubscription -SubscriptionName $SubscriptionName -ScriptBlock {
 
         $AppGateways = if ($AppGatewayName) {
             Get-AzApplicationGateway -Name $AppGatewayName
