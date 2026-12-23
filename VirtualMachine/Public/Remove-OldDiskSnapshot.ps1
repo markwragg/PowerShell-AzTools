@@ -2,8 +2,14 @@ function Remove-OldDiskSnapshot {
     <#
     .SYNOPSIS
         Removes disk snapshots older than the specified number of days (45 by default).
+
+    .DESCRIPTION
+        Asks for confirmation before removing each snapshot. Use -Confirm:$false to remove them without being asked.
+
+    .EXAMPLE
+        Remove-OldDiskSnapshot -DaysOlderThan 90 -WhatIf
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
     param (
         [int]
         $DaysOlderThan = 45  

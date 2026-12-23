@@ -127,6 +127,49 @@ Describe 'Invoke-ARMDeployment' {
         }
     }
 
+    Context '-WhatIf and -Confirm' {
+
+        It 'Should generate the What If result instead of deploying when -WhatIf is used with -RunDeployment' {
+            Invoke-ARMDeployment @DeployParams -WhatIf | Out-Null
+
+            Should -Invoke Get-AzResourceGroupDeploymentWhatIfResult -Exactly 1
+            Should -Invoke New-AzResourceGroupDeployment -Exactly 0
+        }
+
+        It 'Should still create the artifacts SAS token with -WhatIf' {
+            $ArtifactsTemplate = Join-Path $TestDrive 'artifacts.json'
+            @{
+                parameters = @{ _artifactsLocation = @{ type = 'string' }; _artifactsLocationSasToken = @{ type = 'securestring' } }
+            } | ConvertTo-Json -Depth 5 | Set-Content $ArtifactsTemplate
+
+            Mock Get-AzStorageAccountKey { [PSCustomObject]@{ Value = 'ZmFrZQ==' } } -RemoveParameterValidation ResourceGroupName, Name
+            Mock New-AzStorageContext { }
+            Mock Get-AzStorageContainer {
+                [PSCustomObject]@{ Name = 'files'; CloudBlobContainer = [PSCustomObject]@{ Uri = [uri]'https://fake.blob.core.windows.net/files' } }
+            }
+            Mock New-AzStorageContainerSASToken { 'fake-sas' }
+
+            $env:ARMSupportFilesRGName, $env:StorageAccount, $env:StorageContainer = 'testrg', 'fake', 'files'
+            try {
+                Invoke-ARMDeployment -ResourceGroupName 'testrg' -TemplateFile $ArtifactsTemplate -WhatIf | Out-Null
+            }
+            finally {
+                Remove-Item Env:\ARMSupportFilesRGName, Env:\StorageAccount, Env:\StorageContainer
+            }
+
+            Should -Invoke New-AzStorageContainerSASToken -Exactly 1 -ParameterFilter { $PesterBoundParameters.WhatIf -eq $false }
+            Should -Invoke Get-AzResourceGroupDeploymentWhatIfResult -Exactly 1
+        }
+
+        It 'Should deploy without prompting by default' {
+            (Get-Command Invoke-ARMDeployment).ScriptBlock.Attributes.ConfirmImpact | Should -Not -Contain 'High'
+            Invoke-ARMDeployment @DeployParams | Out-Null
+
+            Should -Invoke New-AzResourceGroupDeployment -Exactly 1
+            Should -Invoke Get-AzResourceGroupDeploymentWhatIfResult -Exactly 0
+        }
+    }
+
     Context 'Validation' {
 
         It 'Should not deploy when validation returns errors' {

@@ -55,7 +55,7 @@ Cmdlets marked ⚠️ create, change or delete something. See [Making changes sa
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `Get-APIManagementExpiringCertificate` | Lists the SSL certificates used by API Management resources.                                           |
 | `Get-AppGatewayExpiringCertificate`    | Lists the SSL certificates used by App Gateways. Certificates linked to Key Vault are skipped with a warning. |
-| `Get-AppInsightsUsage` ⚠️              | Shows the retention, daily cap and last 24 hours of usage for App Insights resources. Creates a temporary API key on each one, then removes it. |
+| `Get-AppInsightsUsage`                 | Shows the retention, daily cap and last 24 hours of usage for App Insights resources.                  |
 | `Get-AppServiceCertificate`            | Lists App Service Certificates.                                                                        |
 | `Get-NSGIPWhitelist`                   | Lists the source addresses allowed by inbound NSG rules for port 80 or 443.                            |
 | `Get-VNETAddressSpace`                 | Lists the address spaces of VNETs and their IP ranges.                                                 |
@@ -126,6 +126,13 @@ For each template parameter, `Invoke-ARMDeployment` uses the first value it find
 
 It then prints the values it found. `securestring` values are hidden, but any others are shown in full.
 
+Create environment variables from an Azure DevOps release. The personal access token must be a secure string:
+
+```powershell
+$PAT = Read-Host 'Personal access token' -AsSecureString
+Set-EnvVariablesFromADORelease -Account 'myorg' -ProjectName 'myproject' -ReleaseName 'myrelease' -Environment 'Test' -PAT $PAT
+```
+
 ## Making changes safely
 
 Most cmdlets that make changes support `-WhatIf`, which shows what would happen without doing it:
@@ -135,12 +142,11 @@ Remove-OldDiskSnapshot -DaysOlderThan 90 -WhatIf
 New-VMDiskSnapshot -VMName 'web' -WhatIf
 ```
 
-The exceptions are:
+`Remove-OldDiskSnapshot` also asks you to confirm each deletion. To run it unattended, add `-Confirm:$false`.
 
-- `Invoke-ARMDeployment`, which only deploys if you use `-RunDeployment`.
-- `Get-AppInsightsUsage` and `Set-EnvVariablesFromADORelease`, which have no preview.
+`Invoke-ARMDeployment` only deploys if you use `-RunDeployment`. If you add `-WhatIf` as well, it shows the What-If result instead.
 
-`Compare-StorageBlobs` and `Move-StorageBlobs` have default values for the storage account, resource group and container that won't match yours, so always specify them.
+`Set-EnvVariablesFromADORelease` has no preview. It only changes environment variables in your current session.
 
 ## Running the tests
 

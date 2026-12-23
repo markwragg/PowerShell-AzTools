@@ -4,18 +4,21 @@ function Compare-StorageBlobs {
         Compares Blobs from one path to another within the same storage container to show those that contain matching file names.
 
     .EXAMPLE
-        Compare-StorageBlobs -Prefix 'Full/' -ComparePrefix 'FULL/'
+        Compare-StorageBlobs -StorageAccountName 'mystorageaccount' -Container 'mycontainer' -Prefix 'Full/' -ComparePrefix 'FULL/'
     #>
     [cmdletbinding()]
     param(
+        [parameter(Mandatory)]
         [string]
-        $StorageAccountName = 'proddbbkpstore',
+        $StorageAccountName,
 
+        # Optional: If not provided, the storage account is looked up by name in the current subscription.
         [string]
-        $ResourceGroupName = 'prd-strg-ac',
+        $ResourceGroupName,
 
+        [parameter(Mandatory)]
         [string]
-        $Container = 'packagedbbackup',
+        $Container,
 
         [string]
         $Prefix = 'Tlog/',
