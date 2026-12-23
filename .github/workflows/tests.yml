@@ -28,7 +28,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $ProgressPreference = 'SilentlyContinue'
           Install-PSResource -Name Pester -Version 6.2.0 -TrustRepository
-          Install-PSResource -Name Az.Accounts, Az.ApplicationInsights, Az.Compute, Az.Network, Az.RecoveryServices, Az.Resources, Az.Storage, VSTeam -TrustRepository
+          Install-PSResource -Name Az.Accounts, Az.ApiManagement, Az.ApplicationInsights, Az.Compute, Az.Network, Az.RecoveryServices, Az.Resources, Az.Storage, Subnet, VSTeam -TrustRepository
 
       - name: Run tests
         run: |

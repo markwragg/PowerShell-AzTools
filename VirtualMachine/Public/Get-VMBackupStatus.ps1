@@ -9,16 +9,8 @@ function Get-VmBackupStatus {
         $SubscriptionName
     )
 
-    $Subscriptions = if ($SubscriptionName) {
-        (Get-AzSubscription -SubscriptionName $SubscriptionName).Name
-    }
-    else {
-        (Get-AzSubscription).Name
-    }
-
-    foreach ($Subscription in $Subscriptions) {
-
-        Select-AzSubscription -SubscriptionName $Subscription | Out-Null
+    Invoke-PerSubscription -SubscriptionName $SubscriptionName -ScriptBlock {
+        param($Subscription)
 
         $VMs = Get-AzVM
         $BackupVaults = Get-AzRecoveryServicesVault
@@ -39,7 +31,7 @@ function Get-VmBackupStatus {
             }
 
             [PSCustomObject]@{
-                Subscription              = $Subscription
+                Subscription              = $Subscription.Name
                 ResourceGroupName         = $VM.ResourceGroupName
                 Name                      = $VM.Name
                 Location                  = $VM.Location

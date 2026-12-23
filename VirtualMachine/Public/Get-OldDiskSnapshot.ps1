@@ -12,22 +12,14 @@ function Get-OldDiskSnapshot {
         $DaysOlderThan = 45    
     )
 
-    $Subscriptions = if ($SubscriptionName) {
-        (Get-AzSubscription -SubscriptionName $SubscriptionName).Name
-    }
-    else {
-        (Get-AzSubscription).Name
-    }
-
-    $AllSnapshots = foreach ($Subscription in $Subscriptions) {
-
-        Select-AzSubscription -SubscriptionName $Subscription | Out-Null
+    $AllSnapshots = Invoke-PerSubscription -SubscriptionName $SubscriptionName -ScriptBlock {
+        param($Subscription)
 
         $Snapshots = Get-AzSnapshot | Where-Object { $_.TimeCreated -le (Get-Date).AddDays(-$DaysOlderThan) } | Sort-Object TimeCreated
 
         foreach ($Snapshot in $Snapshots) {
             [PSCustomObject]@{
-                Subscription      = $Subscription
+                Subscription      = $Subscription.Name
                 ResourceGroupName = $Snapshot.ResourceGroupName
                 Name              = $Snapshot.Name
                 TimeCreated       = $Snapshot.TimeCreated

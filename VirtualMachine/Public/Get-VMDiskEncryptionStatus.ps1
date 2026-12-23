@@ -12,16 +12,8 @@ function Get-VmDiskEncryptionStatus {
         $DaysOlderThan = 45    
     )
 
-    $Subscriptions = if ($SubscriptionName) {
-        (Get-AzSubscription -SubscriptionName $SubscriptionName).Name
-    }
-    else {
-        (Get-AzSubscription).Name
-    }
-
-    foreach ($Subscription in $Subscriptions) {
-
-        Select-AzSubscription -SubscriptionName $Subscription | Out-Null
+    Invoke-PerSubscription -SubscriptionName $SubscriptionName -ScriptBlock {
+        param($Subscription)
 
         $VMs = Get-AzVM
 
@@ -30,7 +22,7 @@ function Get-VmDiskEncryptionStatus {
             $Status = Get-AzVMDiskEncryptionStatus -ResourceGroupName $VM.ResourceGroupName -VMName $VM.Name
             
             [PSCustomObject]@{
-                Subscription         = $Subscription
+                Subscription         = $Subscription.Name
                 ResourceGroupName    = $VM.ResourceGroupName
                 Name                 = $VM.Name
                 OSVolumeEncrypted    = $Status.OSVolumeEncrypted

@@ -12,22 +12,14 @@ function Get-DiskEncryptionStatus {
         $DaysOlderThan = 45    
     )
 
-    $Subscriptions = if ($SubscriptionName) {
-        (Get-AzSubscription -SubscriptionName $SubscriptionName).Name
-    }
-    else {
-        (Get-AzSubscription).Name
-    }
-
-    foreach ($Subscription in $Subscriptions) {
-
-        Select-AzSubscription -SubscriptionName $Subscription | Out-Null
+    Invoke-PerSubscription -SubscriptionName $SubscriptionName -ScriptBlock {
+        param($Subscription)
 
         $Disks = Get-AzDisk
 
         foreach ($Disk in $Disks) {
             [PSCustomObject]@{
-                Subscription      = $Subscription
+                Subscription      = $Subscription.Name
                 ResourceGroupName = $Disk.ResourceGroupName
                 Name              = $Disk.Name
                 EncryptionEnabled = $Disk.EncryptionSettingsCollection.Enabled

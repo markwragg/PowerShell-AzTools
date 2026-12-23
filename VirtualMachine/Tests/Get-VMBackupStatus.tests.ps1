@@ -2,6 +2,8 @@ Describe 'Get-VmBackupStatus' {
 
     BeforeAll {
         . $PSScriptRoot\..\Public\Get-VMBackupStatus.ps1
+        . $PSScriptRoot\..\..\Shared\Invoke-PerSubscription.ps1
+        Mock Get-AzContext { }
 
         Mock Get-AzSubscription { [PSCustomObject]@{ Name = 'fakesubscription1' } }
         Mock Select-AzSubscription { }

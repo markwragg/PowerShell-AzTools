@@ -84,7 +84,7 @@ Cmdlets marked ⚠️ create, change or delete something. See [Making changes sa
 
 ## Which subscriptions are used
 
-Cmdlets with a `-SubscriptionName` parameter check **all** the subscriptions you have access to, unless you name one. They also change your current subscription as they run, so check it with `Get-AzContext` before you run anything else.
+Cmdlets with a `-SubscriptionName` parameter check **all** the subscriptions you have access to, unless you name one. They return you to your original subscription when they finish, and skip any subscription they can't select with an error.
 
 All other cmdlets use your current subscription, which you can set with `Set-AzContext`.
 

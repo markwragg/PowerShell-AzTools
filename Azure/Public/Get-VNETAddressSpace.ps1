@@ -10,16 +10,8 @@ function Get-VNETAddressSpace {
         $SubscriptionName
     )
 
-    $Subscriptions = if ($SubscriptionName) {
-        (Get-AzSubscription -SubscriptionName $SubscriptionName).Name
-    }
-    else {
-        (Get-AzSubscription).Name
-    }
-
-    $AllVNETs = foreach ($Subscription in $Subscriptions) {
-
-        Select-AzSubscription -SubscriptionName $Subscription | Out-Null
+    $AllVNETs = Invoke-PerSubscription -SubscriptionName $SubscriptionName -ScriptBlock {
+        param($Subscription)
 
         $VNETs = Get-AzVirtualNetwork 
         
@@ -30,7 +22,7 @@ function Get-VNETAddressSpace {
                 $Subnet = Get-Subnet -IP $AddressSpace
                 
                 [PSCustomObject]@{
-                    Subscription      = $Subscription
+                    Subscription      = $Subscription.Name
                     ResourceGroupName = $VNET.ResourceGroupName
                     Name              = $VNET.Name
                     AddressSpace      = $AddressSpace
